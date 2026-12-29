@@ -1,0 +1,20 @@
+REINOS DE VALDOR - versao web para navegador
+============================================
+
+O jogo precisa rodar por um servidor local (por seguranca, o navegador
+bloqueia jogos carregados direto do arquivo index.html).
+
+No computador (Windows, Mac ou Linux) com Python instalado:
+  - Abra a pasta ReinosDeValdor no terminal
+  - Execute:  python3 -m http.server 8000
+  - No navegador, abra:  http://localhost:8000
+  (No Windows pode usar "python" no lugar de "python3".)
+
+Alternativa no Windows: clique com o botao direito em "servir.bat" e
+escolha Executar. Depois abra http://localhost:8000
+
+No celular (Android/iOS): suba a pasta em qualquer hospedagem estatica
+(GitHub Pages, Netlify, itch.io, etc.) e abra o link. Tambem funciona
+pelo Manus: basta publicar o projeto no painel.
+
+Dica: jogue de preferencia com o celular deitado e o som ligado.
