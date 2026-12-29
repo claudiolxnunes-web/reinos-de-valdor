@@ -5,7 +5,7 @@ DEST=/var/www/valdor
 TMP=$(mktemp -d)
 git clone -q --depth 1 https://github.com/claudiolxnunes-web/reinos-de-valdor "$TMP/jogo"
 cd "$TMP/jogo"
-rm -rf .git fonte arte empacotar.py
+rm -rf .git fonte arte extra empacotar.py
 test -s index.html && test -s index.wasm && ls *.pck >/dev/null
 gzip -k *.wasm *.pck index.js
 chmod -R a+rX .

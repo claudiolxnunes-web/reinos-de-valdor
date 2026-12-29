@@ -27,4 +27,6 @@ if __name__=='__main__':
         r=os.path.relpath(q,fonte)
         for x in (r+'.remap',r+'c'): F.pop(pre+x,None)
         F[pre+r]=(open(q,'rb').read(),0); n+=1
+    extra=os.path.join(os.path.dirname(fonte.rstrip('/')) or '.','extra')
+    for q in sorted(glob.glob(extra+'/*')): F[pre+'extra/'+os.path.basename(q)]=(open(q,'rb').read(),0)
     gravar(saida,cab,F); print('ok',n,'scripts,',len(F),'arquivos,',os.path.getsize(saida))

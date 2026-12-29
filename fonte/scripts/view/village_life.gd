@@ -4,6 +4,7 @@ extends Node
 signal raid_started(total: int)
 signal raid_ended(won: bool)
 
+const Art = preload("res://scripts/view/art.gd")
 const TREE_TIME := 3.0
 const ROCK_TIME := 4.0
 const RAID_TIME := 80.0
@@ -34,6 +35,9 @@ var _slow := 0.0
 
 func _ready() -> void:
 	Kingdom.ensure_nature()
+	var amb := Ambience.new()
+	amb.z_index = 15
+	view.world_root.add_child(amb)
 	fx = FxDrawer.new()
 	fx.life = self
 	fx.z_index = 20
@@ -179,7 +183,7 @@ func tap(world: Vector2) -> bool:
 		var n: Prop = props[i]
 		if not n.visible or not Kingdom.nature_ready(i):
 			continue
-		var r := Rect2(n.position + Vector2(-30, -84), Vector2(60, 96)) if n.kind == "tree" else Rect2(n.position + Vector2(-30, -36), Vector2(60, 50))
+		var r := Rect2(n.position + Vector2(-38, -125), Vector2(76, 137)) if n.kind == "tree" else Rect2(n.position + Vector2(-38, -50), Vector2(76, 64))
 		if r.has_point(p) and n.position.y > best_y:
 			best = i
 			best_y = n.position.y
@@ -225,8 +229,10 @@ func _step_worker(w: Worker, delta: float) -> void:
 				if prop_ready(j):
 					w.job = j
 					w.target = j
+					w.tool = "machado" if (props[j] as Prop).kind == "tree" else "picareta"
 					(props[j] as Prop).busy = true
 					w.path = path_to(w.cell, (props[j] as Prop).cell)
+					w.path.append((props[j] as Prop).cell + Vector2(-0.52, 0.22))
 					w.state = "go"
 					return
 				(props[j] as Prop).marked = false
@@ -289,6 +295,7 @@ func _next_task(w: Worker) -> void:
 		for b: Dictionary in Kingdom.buildings():
 			if b.get("building", false):
 				w.path = path_to(w.cell, _door(b) + Vector2(randf_range(-1.2, 1.2), 0))
+				w.tool = "martelo"
 				w.state = "go"
 				return
 	if w.role == "lumber":
@@ -306,6 +313,7 @@ func _next_task(w: Worker) -> void:
 			w.target = best
 			(props[best] as Prop).busy = true
 			w.path = path_to(w.cell, (props[best] as Prop).cell)
+			w.path.append((props[best] as Prop).cell + Vector2(-0.52, 0.22))
 			w.state = "go"
 			return
 	if w.role == "quarry" or w.role == "gold" or w.role == "farm":
@@ -741,6 +749,9 @@ class Actor extends Node2D:
 
 
 class Prop extends Node2D:
+	func _ready() -> void:
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+
 	var index := 0
 	var cell := Vector2.ZERO
 	var kind := "tree"
@@ -783,62 +794,32 @@ class Prop extends Node2D:
 			draw_arc(Vector2.ZERO, 30.0 + sin(t * 6.0) * 3.0, 0, TAU, 28, Color("ffe14a"), 5.0, true)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		var sx := sin(shake * 50.0) * 3.0 if shake > 0.0 else 0.0
+		var box := Rect2(-88, -188, 176, 208)
 		if kind == "rock":
-			_rock(sx)
+			if ready_now:
+				var z := 1.15 * grow
+				draw_set_transform(Vector2(sx, 0), 0.0, Vector2(z, z))
+				draw_texture_rect(Art.tex("pedra%d" % (seed_v % 3)), box, false)
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			else:
+				for q: Array in [[-14, 2, 5], [2, 5, 7], [15, -1, 4], [5, -5, 4]]:
+					draw_circle(Vector2(q[0], q[1] + 2), float(q[2]) + 1.0, Color(0.1, 0.1, 0.08, 0.5))
+					draw_circle(Vector2(q[0], q[1]), float(q[2]), Color("77736a"))
+					draw_circle(Vector2(q[0] - 1, q[1] - 1), float(q[2]) * 0.6, Color("99958a"))
 			return
 		if not ready_now:
-			draw_rect(Rect2(-7, -10, 14, 12), Color("5a3517"))
-			draw_set_transform(Vector2(0, -10), 0.0, Vector2(1, 0.5))
-			draw_circle(Vector2.ZERO, 8.0, Color("d9a866"))
-			draw_circle(Vector2.ZERO, 4.0, Color("b98446"))
-			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			draw_texture_rect(Art.tex("toco"), box, false)
 		if ready_now or falling >= 0.0:
 			var ang := 0.0
 			var a := 1.0
 			if falling >= 0.0 and not ready_now:
 				ang = minf(1.0, falling * falling) * 1.45
 				a = clampf(1.8 - falling * 1.6, 0.0, 1.0)
-			var s := (0.9 + 0.08 * float(seed_v % 4)) * grow
-			draw_set_transform(Vector2(sx, -4), ang, Vector2(s, s))
-			if seed_v % 3 == 0:
-				_oak(a)
-			else:
-				_pine(a)
+			var s := (0.86 + 0.05 * float(seed_v % 5)) * grow
+			draw_set_transform(Vector2(sx, 0), ang + sx * 0.004, Vector2(s, s))
+			var sort := ("carv%d" if seed_v % 5 < 2 else "pinho%d") % (seed_v % 3)
+			draw_texture_rect(Art.tex(sort), box, false, Color(1, 1, 1, a))
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-
-	func _pine(a: float) -> void:
-		draw_rect(Rect2(-5, -16, 10, 18), Color(0.36, 0.2, 0.09, a))
-		var cols := [Color("1f5a24"), Color("2a7030"), Color("37883a")]
-		for i in range(3):
-			var y := -12.0 - float(i) * 20.0
-			var w := 29.0 - float(i) * 6.5
-			var dark := Color("123a17")
-			dark.a = a
-			draw_colored_polygon(PackedVector2Array([Vector2(-w - 2, y + 2), Vector2(w + 2, y + 2), Vector2(0, y - 36)]), dark)
-			var c: Color = cols[i]
-			c.a = a
-			draw_colored_polygon(PackedVector2Array([Vector2(-w, y), Vector2(w, y), Vector2(0, y - 33)]), c)
-			var l := c.lightened(0.18)
-			l.a = a
-			draw_colored_polygon(PackedVector2Array([Vector2(-w, y), Vector2(-w * 0.25, y), Vector2(0, y - 33)]), l)
-
-	func _oak(a: float) -> void:
-		draw_rect(Rect2(-6, -26, 12, 28), Color(0.4, 0.23, 0.1, a))
-		for q: Array in [[0, -48, 29, "1f4f16"], [-14, -42, 20, "347a22"], [14, -44, 19, "2c6b1c"], [0, -60, 21, "42922b"], [-7, -65, 11, "63b53f"]]:
-			var c := Color(str(q[3]))
-			c.a = a
-			draw_circle(Vector2(q[0], q[1]), float(q[2]), c)
-
-	func _rock(sx: float) -> void:
-		if not ready_now:
-			for q: Array in [[-10, 0, 5], [4, 3, 6], [12, -3, 4]]:
-				draw_circle(Vector2(q[0], q[1]), float(q[2]), Color("7d786c"))
-			return
-		var o := Vector2(sx, 0)
-		draw_colored_polygon(PackedVector2Array([o + Vector2(-28, 4), o + Vector2(-22, -18), o + Vector2(-6, -32), o + Vector2(14, -26), o + Vector2(28, -6), o + Vector2(24, 7), o + Vector2(0, 11)]), Color("4e4a43"))
-		draw_colored_polygon(PackedVector2Array([o + Vector2(-25, 3), o + Vector2(-20, -17), o + Vector2(-5, -29), o + Vector2(12, -24), o + Vector2(25, -5), o + Vector2(21, 5), o + Vector2(0, 8)]), Color("8d887c"))
-		draw_colored_polygon(PackedVector2Array([o + Vector2(-20, -17), o + Vector2(-5, -29), o + Vector2(12, -24), o + Vector2(2, -13)]), Color("b9b4a6"))
-		draw_colored_polygon(PackedVector2Array([o + Vector2(2, -13), o + Vector2(12, -24), o + Vector2(25, -5), o + Vector2(6, 7)]), Color("77726a"))
 
 
 class Worker extends Actor:
@@ -852,56 +833,34 @@ class Worker extends Actor:
 	var carry := ""
 	var working := false
 	var hit := 0.0
+	var tool := "martelo"
+
+	func _ready() -> void:
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+
+	func tool_now() -> String:
+		match role:
+			"lumber": return "machado"
+			"quarry", "gold": return "picareta"
+			"farm": return "enxada"
+		return tool
 
 	func _process(_delta: float) -> void:
 		queue_redraw()
 
 	func _draw() -> void:
-		var shirt: Color = { "villager": Color("3f7fc4"), "lumber": Color("b5392c"), "quarry": Color("8a8f98"), "gold": Color("d99a1e"), "farm": Color("5c9e36") }[role]
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2(1, 0.45))
-		draw_circle(Vector2(0, 2), 12.0, Color(0.05, 0.03, 0.0, 0.32))
-		var bob := absf(sin(t * 10.0)) * 3.0 if moving else 0.0
-		draw_set_transform(Vector2(0, -bob), 0.0, Vector2(1.5 * face, 1.5))
-		var ink := Color("2a1508")
-		var leg := sin(t * 10.0) * 4.0 if moving else 0.0
-		draw_line(Vector2(-3, -9), Vector2(-3 + leg, 0), ink, 5.0)
-		draw_line(Vector2(3, -9), Vector2(3 - leg, 0), ink, 5.0)
-		draw_rect(Rect2(-8, -23, 16, 15), ink)
-		draw_rect(Rect2(-6.5, -21.5, 13, 12), shirt)
-		draw_rect(Rect2(-6.5, -13, 13, 2.5), Color("5a3517"))
-		draw_circle(Vector2(0, -28), 8.0, ink)
-		draw_circle(Vector2(0, -28), 6.6, Color("f1c190"))
-		draw_circle(Vector2(3, -28), 1.2, ink)
-		if role == "farm":
-			draw_line(Vector2(-11, -32), Vector2(11, -32), Color("e8c45a"), 4.0)
-			draw_rect(Rect2(-5, -39, 10, 7), Color("e8c45a"))
-		elif role == "gold" or role == "quarry":
-			draw_rect(Rect2(-7, -37, 14, 6), Color("e6b422"))
-			draw_circle(Vector2(5, -34), 2.4, Color("fff7c0"))
-		else:
-			draw_rect(Rect2(-7, -36, 14, 5), shirt.darkened(0.35))
+		draw_circle(Vector2(0, 2), 15.0, Color(0.05, 0.03, 0.0, 0.36))
+		var pose := "pe"
 		if working:
-			var k := sin(clampf(hit / 0.55, 0.0, 1.0) * PI)
-			var ang := -1.5 + (1.0 - k) * 1.5
-			var hand := Vector2(6, -17)
-			var tip := hand + Vector2(cos(ang), sin(ang)) * 19.0
-			draw_line(hand, tip, Color("8a5a2b"), 3.5)
-			var side := Vector2(cos(ang + PI * 0.5), sin(ang + PI * 0.5))
-			draw_line(tip - side * 5.0, tip + side * 7.0, Color("cfd6dd"), 6.0)
-		match carry:
-			"log":
-				draw_line(Vector2(-13, -25), Vector2(11, -21), ink, 10.0)
-				draw_line(Vector2(-12, -25), Vector2(10, -21), Color("9a6232"), 7.0)
-				draw_circle(Vector2(11, -21), 3.6, Color("e0b277"))
-			"rock":
-				draw_circle(Vector2(-7, -19), 7.0, ink)
-				draw_circle(Vector2(-7, -19), 5.5, Color("a5a095"))
-			"gold":
-				draw_circle(Vector2(-7, -19), 7.0, ink)
-				draw_circle(Vector2(-7, -19), 5.5, Color("ffc83d"))
-			"food":
-				draw_rect(Rect2(-14, -25, 11, 12), ink)
-				draw_rect(Rect2(-12.5, -23.5, 8, 9), Color("e8c45a"))
+			pose = "baixo" if hit > 0.3 else "cima"
+		elif moving:
+			pose = "a" if fmod(t * 5.0, 2.0) < 1.0 else "b"
+		var bob := 1.6 if moving and fmod(t * 5.0, 1.0) < 0.5 else 0.0
+		draw_set_transform(Vector2(0, -bob), 0.0, Vector2(1.12 * face, 1.12))
+		draw_texture_rect(Art.tex("g_%s_%s_%s" % [role, tool_now(), pose]), Rect2(-52, -96, 104, 112), false)
+		if carry != "" and not working:
+			draw_texture_rect(Art.tex("carga_" + carry), Rect2(-8, -50, 40, 40), false)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
@@ -990,3 +949,42 @@ class FxDrawer extends Node2D:
 				draw_texture_rect(GameDB.RES_ICON[f["i"]], Rect2(p + Vector2(-40, -26), Vector2(34, 34)), false, Color(1, 1, 1, c.a))
 				draw_string_outline(UIKit.black(), p, str(f["s"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 28, 9, Color(0.15, 0.06, 0.02, c.a))
 				draw_string(UIKit.black(), p, str(f["s"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 28, c)
+
+
+## Brilhos na agua e passaros passando.
+class Ambience extends Node2D:
+	var glints: Array = []
+	var birds: Array = []
+	var t := 0.0
+
+	func _ready() -> void:
+		var raw: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://extra/agua.json"))
+		if raw is Array:
+			glints = raw
+		for i in range(6):
+			birds.append(Vector3(-2200.0 - float(i % 3) * 46.0, randf_range(-200.0, 700.0), randf_range(85.0, 105.0)))
+		for i in range(6):
+			birds[i].y = birds[int(i / 3.0) * 3].y + float(i % 3) * 30.0
+			birds[i].z = birds[int(i / 3.0) * 3].z
+			birds[i].x -= float(int(i / 3.0)) * 2600.0
+
+	func _process(delta: float) -> void:
+		t += delta
+		for i in range(birds.size()):
+			birds[i].x += birds[i].z * delta
+			if birds[i].x > 2300.0:
+				birds[i].x = -2600.0
+		queue_redraw()
+
+	func _draw() -> void:
+		for i in range(glints.size()):
+			var a := maxf(0.0, sin(t * 1.3 + float(i) * 2.4)) * 0.55
+			if a > 0.05:
+				var p := Vector2(float(glints[i][0]) + sin(t * 0.5 + float(i)) * 7.0, float(glints[i][1]))
+				draw_line(p - Vector2(13, 0), p + Vector2(13, 0), Color(0.85, 0.95, 1.0, a), 2.0, true)
+				draw_line(p - Vector2(5, 4), p + Vector2(9, 4), Color(0.85, 0.95, 1.0, a * 0.6), 1.6, true)
+		for b: Vector3 in birds:
+			var f := sin(t * 9.0 + b.y) * 6.0
+			var q := Vector2(b.x, b.y)
+			draw_line(q + Vector2(0, 170), q + Vector2(14, 170), Color(0, 0, 0, 0.12), 6.0)
+			draw_polyline(PackedVector2Array([q + Vector2(-13, -f), q + Vector2(-4, 0), q, q + Vector2(4, 0), q + Vector2(13, -f)]), Color("2b2f36"), 3.2, true)

@@ -224,6 +224,9 @@ func on_drag_end(_pos: Vector2) -> void:
 
 
 class GroundDrawer extends Node2D:
+	const Art = preload("res://scripts/view/art.gd")
+	## Retangulo do mundo coberto pelo terreno renderizado.
+	const LAND := Rect2(-1900, -647, 3800, 2350)
 	var owner_view: IsoView
 	var map_size: = 22
 	const GRASS: Texture2D = preload("res://assets/art/terrain/grass_tile.png")
@@ -231,6 +234,7 @@ class GroundDrawer extends Node2D:
 
 	func _ready() -> void:
 		texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 	func _draw() -> void:
 		var m: = map_size
@@ -240,6 +244,11 @@ class GroundDrawer extends Node2D:
 		var water: = owner_view != null and owner_view.water_tint
 
 		var far: = 9000.0
+		var land: Texture2D = null if water or m != GameDB.MAP_SIZE else Art.tex("terreno")
+		if land != null:
+			draw_rect(Rect2(Vector2(- far, - far), Vector2(far * 2.0, far * 2.0)), Color("1a2a12"))
+			draw_texture_rect(land, LAND, false)
+			return
 		if water:
 			draw_rect(Rect2(Vector2(- far, - far), Vector2(far * 2.0, far * 2.0)), Color("2a6a8a"))
 		else:

@@ -53,7 +53,11 @@ func _draw() -> void:
 	for i in range(24):
 		var a: = TAU * float(i) / 24.0
 		sh.append(sc + Vector2(cos(a) * half_w * 0.78, sin(a) * half_h * 0.7))
-	draw_colored_polygon(sh, Color(0.08, 0.04, 0.02, 0.28))
+	for k in range(5):
+		var soft: = PackedVector2Array()
+		for q: Vector2 in sh:
+			soft.append(q * (1.12 - 0.1 * float(k)) + Vector2(6, 3))
+		draw_colored_polygon(soft, Color(0.06, 0.04, 0.02, 0.085))
 	if selected:
 		var d: = PackedVector2Array([Vector2(0, - half_h), Vector2(half_w, 0), Vector2(0, half_h), Vector2(- half_w, 0), Vector2(0, - half_h)])
 		draw_colored_polygon(d, Color(1.0, 0.85, 0.2, 0.22))
